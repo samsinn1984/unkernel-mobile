@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Unkernel</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <span id="dot" class="dot"></span>
+    <span id="title">unkernel</span>
+    <span class="spacer"></span>
+    <button id="btn-smaller" class="tbtn" title="Smaller text">A-</button>
+    <button id="btn-larger" class="tbtn" title="Larger text">A+</button>
+    <button id="btn-ports" class="tbtn" title="Port forwarding">&#8644;</button>
+    <button id="btn-restart" class="tbtn" title="Restart guest">&#8635;</button>
+  </header>
+  <main id="screen">
+    <div id="term"></div>
+  </main>
+  <nav id="keys">
+    <button data-key="esc" class="kbtn">Esc</button>
+    <button data-key="tab" class="kbtn">Tab</button>
+    <button id="btn-ctrl" class="kbtn toggle">Ctrl</button>
+    <button id="btn-alt" class="kbtn toggle">Alt</button>
+    <button data-key="up" class="kbtn">&#8593;</button>
+    <button data-key="down" class="kbtn">&#8595;</button>
+    <button data-key="left" class="kbtn">&#8592;</button>
+    <button data-key="right" class="kbtn">&#8594;</button>
+    <button id="btn-paste" class="kbtn">Paste</button>
+  </nav>
+</div>
+<div id="ports" class="panel" hidden>
+  <div class="panel-head">
+    <span>Network</span>
+    <button id="ports-close" class="tbtn">Close</button>
+  </div>
+  <ul id="ports-list"></ul>
+  <form id="ports-form" autocomplete="off">
+    <input id="ports-host" type="number" min="1" max="65535" inputmode="numeric" placeholder="phone">
+    <span class="arrow">&#8594;</span>
+    <input id="ports-guest" type="number" min="1" max="65535" inputmode="numeric" placeholder="guest">
+    <label class="chk"><input id="ports-lan" type="checkbox">LAN</label>
+    <button type="submit" class="tbtn">Add</button>
+  </form>
+  <p class="hint">127.0.0.1 works on the phone. Tick LAN to listen on 0.0.0.0 so other devices on the same Wi-Fi can connect to the phone's address. The service in the guest must listen on 127.0.0.1.</p>
+  <div class="sep"></div>
+  <span class="label">HTTP proxy</span>
+  <div class="row">
+    <input id="proxy-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.2:8080">
+    <button id="proxy-save" type="button" class="tbtn">Save</button>
+  </div>
+  <p class="hint">Used by curl, wget, git and npm inside the guest. Follows the phone's Wi-Fi proxy automatically; type one to override, or clear it and Save to follow Wi-Fi again.</p>
+</div>
+<div id="toast"></div>
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
