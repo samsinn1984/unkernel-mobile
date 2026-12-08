@@ -36,7 +36,14 @@ jobs:
         run: bash tools/prepare.sh
 
       - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon
+        shell: bash
+        run: |
+          if ! ./gradlew assembleRelease --no-daemon > build.log 2>&1; then
+            msg=$(tail -c 3500 build.log | tr '\r\n' '||')
+            echo "::error::${msg}"
+            exit 1
+          fi
+          tail -n 5 build.log
 
       - uses: actions/upload-artifact@v4
         with:
