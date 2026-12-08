@@ -315,3 +315,80 @@ body {
   line-height: 1.5;
   color: #7c8497;
 }
+
+#copy {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: #171b24;
+  border: 1px solid #333c4f;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  padding: 8px;
+}
+
+#copy[hidden] {
+  display: none;
+}
+
+#copy button {
+  -webkit-appearance: none;
+  appearance: none;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #dfe5f0;
+  font-size: 15px;
+  font-family: inherit;
+  text-align: left;
+  padding: 12px;
+}
+
+#copy button + button {
+  margin-top: 2px;
+}
+
+#copy button:active {
+  background: #232a38;
+}
+
+#copy button.danger {
+  color: #f0a3a3;
+}
+
+.panel.full {
+  top: 8px;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel.full[hidden] {
+  display: none;
+}
+
+#textview-area {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  margin: 0 0 8px;
+  background: #0f131b;
+  border: 1px solid #333c4f;
+  border-radius: 6px;
+  color: #dfe5f0;
+  font-family: "Droid Sans Mono", monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 8px;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#textview .row button {
+  flex: 1 1 auto;
+}

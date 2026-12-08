@@ -266,6 +266,157 @@
     }
   });
 
+  // ---- copy -----------------------------------------------------------
+  var copySheet = document.getElementById("copy");
+  var textView = document.getElementById("textview");
+  var textArea = document.getElementById("textview-area");
+
+  function bufferText() {
+    var buf = term.buffer.active;
+    var lines = [];
+    for (var i = 0; i < buf.length; i++) {
+      var line = buf.getLine(i);
+      lines.push(line ? line.translateToString(true) : "");
+    }
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    return lines.join("\n");
+  }
+
+  function tailText(maxLines) {
+    var lines = bufferText().split("\n");
+    if (lines.length > maxLines) lines = lines.slice(lines.length - maxLines);
+    return lines.join("\n");
+  }
+
+  function writeClipboard(text) {
+    if (!text) {
+      toast("Nothing to copy");
+      return;
+    }
+    // execCommand must run inside the tap gesture; the async clipboard API
+    // is only a fallback because old WebViews often reject it.
+    var scratch = document.createElement("textarea");
+    scratch.value = text;
+    scratch.setAttribute("readonly", "");
+    scratch.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;";
+    document.body.appendChild(scratch);
+    scratch.select();
+    scratch.setSelectionRange(0, text.length);
+    var ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (e) {}
+    document.body.removeChild(scratch);
+    if (ok) {
+      toast("Copied " + text.length + " chars");
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast("Copied " + text.length + " chars");
+      }, function () {
+        toast("Copy failed");
+      });
+    } else {
+      toast("Copy failed");
+    }
+  }
+
+  function closeCopy() {
+    copySheet.hidden = true;
+  }
+
+  function openCopy() {
+    try {
+      term.blur();
+    } catch (e) {}
+    copySheet.hidden = false;
+  }
+
+  document.getElementById("btn-copy").addEventListener("click", openCopy);
+  document.getElementById("copy-cancel").addEventListener("click", closeCopy);
+  document.getElementById("copy-all").addEventListener("click", function () {
+    closeCopy();
+    writeClipboard(bufferText());
+  });
+  document.getElementById("copy-paste").addEventListener("click", function () {
+    closeCopy();
+    document.getElementById("btn-paste").click();
+  });
+  document.getElementById("copy-pick").addEventListener("click", function () {
+    closeCopy();
+    textArea.value = tailText(1500);
+    if (!textArea.value) {
+      toast("Nothing to copy");
+      return;
+    }
+    textView.hidden = false;
+    textArea.scrollTop = textArea.scrollHeight;
+  });
+  document.getElementById("textview-close").addEventListener("click", function () {
+    textView.hidden = true;
+  });
+  document.getElementById("textview-copy").addEventListener("click", function () {
+    textArea.select();
+    textArea.setSelectionRange(0, textArea.value.length);
+    writeClipboard(textArea.value);
+  });
+
+  // Long-press anywhere on the terminal opens the copy menu. xterm draws to a
+  // canvas, so the WebView has no native selection or copy action there.
+  var screenEl = document.getElementById("screen");
+  var pressTimer = null;
+  var pressX = 0;
+  var pressY = 0;
+  var pressFired = false;
+
+  function cancelPress() {
+    if (pressTimer) {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+  }
+
+  screenEl.addEventListener("touchstart", function (e) {
+    pressFired = false;
+    if (e.touches.length !== 1) {
+      cancelPress();
+      return;
+    }
+    pressX = e.touches[0].clientX;
+    pressY = e.touches[0].clientY;
+    cancelPress();
+    pressTimer = setTimeout(function () {
+      pressTimer = null;
+      pressFired = true;
+      openCopy();
+    }, 480);
+  }, { passive: true, capture: true });
+
+  screenEl.addEventListener("touchmove", function (e) {
+    if (!pressTimer) return;
+    var t = e.touches[0];
+    if (!t || Math.abs(t.clientX - pressX) > 12 || Math.abs(t.clientY - pressY) > 12) {
+      cancelPress();
+    }
+  }, { passive: true, capture: true });
+
+  screenEl.addEventListener("touchend", function (e) {
+    cancelPress();
+    if (pressFired) {
+      pressFired = false;
+      e.preventDefault();
+    }
+  }, { passive: false, capture: true });
+
+  screenEl.addEventListener("touchcancel", function () {
+    cancelPress();
+    pressFired = false;
+  }, { passive: true, capture: true });
+
+  screenEl.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    openCopy();
+  });
+
   // ---- port forwarding -----------------------------------------------
   var portsPanel = document.getElementById("ports");
   var portsList = document.getElementById("ports-list");

@@ -31,6 +31,7 @@
     <button data-key="down" class="kbtn">&#8595;</button>
     <button data-key="left" class="kbtn">&#8592;</button>
     <button data-key="right" class="kbtn">&#8594;</button>
+    <button id="btn-copy" class="kbtn">Copy</button>
     <button id="btn-paste" class="kbtn">Paste</button>
   </nav>
 </div>
@@ -55,6 +56,22 @@
     <button id="proxy-save" type="button" class="tbtn">Save</button>
   </div>
   <p class="hint">Used by curl, wget, git and npm inside the guest. Follows the phone's Wi-Fi proxy automatically; type one to override, or clear it and Save to follow Wi-Fi again.</p>
+</div>
+<div id="copy" hidden>
+  <button id="copy-all" type="button">Copy all output</button>
+  <button id="copy-pick" type="button">Select text&#8230;</button>
+  <button id="copy-paste" type="button">Paste</button>
+  <button id="copy-cancel" type="button" class="danger">Cancel</button>
+</div>
+<div id="textview" class="panel full" hidden>
+  <div class="panel-head">
+    <span>Select text</span>
+    <button id="textview-close" class="tbtn">Close</button>
+  </div>
+  <textarea id="textview-area" readonly spellcheck="false"></textarea>
+  <div class="row">
+    <button id="textview-copy" type="button" class="tbtn">Copy all</button>
+  </div>
 </div>
 <div id="toast"></div>
 <script src="vendor/xterm.js"></script>
