@@ -33,7 +33,13 @@ jobs:
           key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
 
       - name: Fetch bundled dependencies
-        run: bash tools/prepare.sh
+        shell: bash
+        run: |
+          if ! bash tools/prepare.sh > prepare.log 2>&1; then
+            while IFS= read -r line; do echo "::error::$line"; done < <(tail -n 40 prepare.log)
+            exit 1
+          fi
+          tail -n 5 prepare.log
 
       - name: Build release APK
         run: ./gradlew assembleRelease --no-daemon
