@@ -51,9 +51,9 @@ if [ ! -f "$CACHE/vendor/xterm.js" ]; then
   rm -rf xterm
   mkdir -p xterm
   (cd xterm && npm pack --silent --registry "$NPM_REGISTRY" "xterm@$XTERM_VERSION" "xterm-addon-fit@$XTERM_FIT_VERSION" >/dev/null)
-  tar -xzf xterm/xterm-*.tgz -C xterm
+  tar -xzf "xterm/xterm-$XTERM_VERSION.tgz" -C xterm
   mkdir -p xterm/fit
-  tar -xzf xterm/xterm-addon-fit-*.tgz -C xterm/fit
+  tar -xzf "xterm/xterm-addon-fit-$XTERM_FIT_VERSION.tgz" -C xterm/fit
   cp xterm/package/lib/xterm.js xterm/package/css/xterm.css "$CACHE/vendor/"
   cp xterm/fit/package/lib/xterm-addon-fit.js "$CACHE/vendor/addon-fit.js"
 fi
