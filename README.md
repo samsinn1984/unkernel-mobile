@@ -68,6 +68,61 @@ APK 用 Android 调试证书签名。以后覆盖安装必须用同一个签名�
 - 输入框留空（或填的值和 Wi-Fi 里的一样）再 Save，就恢复成自动跟随 Wi-Fi；手动值存在
   `filesDir/node/data/proxy.json`，自动模式下不生成该文件
 
+## 公网访问（Cloudflare Tunnel）
+
+在 guest 里装 `cloudflared` 可以把里面的服务映射到自己的域名。直接装会一直报
+`tcp connect 1.1.1.1:853: connect timeout`，需要改两处。
+
+### 1. 换 DNS 解析器
+
+unkernel 每次开机都会把 `/etc/resolv.conf` 重写成 `nameserver 10.0.2.3`。这个内置解析器
+不返回 SRV 记录，cloudflared 查不到 `_v2-origintunneld._tcp.argotunnel.com` 的 SRV，就会
+回退到 DoT `1.1.1.1:853`；该端口在多数国内网络被封锁，于是超时。`--dns-resolver-addrs`
+只覆盖边缘 IP，管不到 SRV 查询。
+
+所以要在 cloudflared 启动前换掉解析器。编辑 `/etc/init.d/cloudflared`，在 `start)` 分支的
+`$cmd >> ...` 前加一行，并给 `cmd=` 加上 `--protocol http2`（TCP 比 QUIC 稳）：
+
+```sh
+cmd="/usr/bin/cloudflared --pidfile /var/run/$name.pid --autoupdate-freq 24h0m0s --protocol http2 tunnel run --token-file /etc/cloudflared/token"
+...
+    start)
+        ...
+            printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
+            $cmd >> "$stdout_log" 2>> "$stderr_log" &
+```
+
+写进 init 脚本而不是直接改 `resolv.conf`，是因为开机时 unkernel 会再改回去。
+
+### 2. 修开机自启
+
+`cloudflared service install` 只创建 `/etc/rc2.d/S50et` 链接，没有执行 `update-rc.d`。Debian 13
+的 `rc` 用 startpar 并发启动，只运行 `/etc/init.d/.depend.start` 里登记的服务，所以这个链接
+会被跳过：
+
+```sh
+sudo update-rc.d cloudflared defaults   # 生成 S01cloudflared 并写进 .depend.start
+sudo rm -f /etc/rc2.d/S50et
+```
+
+之后开机日志里会出现 `Starting cloudflared`。
+
+### 3. 面板指向 guest 端口
+
+Cloudflare Zero Trust 里 Public Hostname 的 service 要填 **guest 里的端口**，不是手机上的映射
+端口。filebrowser 在 guest 的 8080，就填 `http://localhost:8080`；填手机 LAN 转发用的 8082
+会 502/404。
+
+### 验证
+
+```sh
+sudo /etc/init.d/cloudflared status
+sudo tail -n 20 /var/log/cloudflared.err   # 应有 Registered tunnel connection ... protocol=http2
+curl -sI https://你的域名/ | head -n 1      # 200
+```
+
+面板显示“健康”只代表连接器在线；访问不通时先分 502（源站没起）和 404（面板配置没下发）。
+
 ## 数据保存
 
 guest 里的 `/data` 会持久化到 `filesDir/node/data/data.img`（4 GiB 稀疏文件，用多少占多少）。
