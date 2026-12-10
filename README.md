@@ -110,7 +110,7 @@ sudo rm -f /etc/rc2.d/S50et
 ### 3. 面板指向 guest 端口
 
 Cloudflare Zero Trust 里 Public Hostname 的 service 要填 **guest 里的端口**，不是手机上的映射
-端口。filebrowser 在 guest 的 8080，就填 `http://localhost:8080`；填手机 LAN 转发用的 8082
+端口。例如filebrowser 在 guest 的 8080，就填 `http://localhost:8080`；填手机 LAN 转发用的端口
 会 502/404。
 
 ### 验证
