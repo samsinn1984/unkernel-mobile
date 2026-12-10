@@ -20,6 +20,8 @@ APK 用 Android 调试证书签名。以后覆盖安装必须用同一个签名�
 ## 使用
 
 - 顶部：状态点（灰=停止，黄=启动中，绿=运行中）、`A-` / `A+` 调字号、`↻` 重启 guest
+- 调字号、旋转屏幕或弹出键盘时，guest 的终端尺寸会自动跟着变，`top`、`vim` 这类全屏程序
+  立即按新尺寸重排，不需要重启
 - 底部：`Esc` `Tab` `Ctrl` `Alt` 方向键 `Paste`
 - `Ctrl` / `Alt` 是粘滞键：点一下变绿，再按一个字符就生效
 - 长按终端任意位置，会弹出复制菜单：Copy all output（复制全部回滚内容）、
@@ -148,8 +150,11 @@ Node.js 24  server.js  ──spawn──▶  node unkernel/dist/cli.mjs --distro
   `nativeLibraryDir`，从那里 `exec`，绕开 Android 10+ 对应用数据目录的 W^X 限制。
 - **没有 pty**：unkernel 在 stdin 不是 TTY 时会进入非交互模式，把 stdin 的字节直接写进 guest 串口。
   xterm.js 的按键、控制序列因此可以原样透传，方向键、Ctrl-C、`vi` 都能用。
+- **终端尺寸同步**：unkernel 只在 stdout 是 TTY 时让 guest 跟随终端 resize，而这里的 stdout 是
+  管道。打包时会给 `cli.mjs` 再打一个补丁，让它从 fd 3 读取 `cols rows` 并调用 `vm.resize()`；
+  `server.js` 收到 `POST /resize` 时往这个管道写一行。
 - **server.js** 只监听 127.0.0.1，提供静态文件、`GET /stream`（SSE，输出按 base64 传输避免
-  UTF-8 截断）、`POST /input`、`POST /start|/restart|/stop`、`GET /status`、`GET|POST /forwards`。
+  UTF-8 截断）、`POST /input`、`POST /start|/restart|/stop|/resize`、`GET /status`、`GET|POST /forwards`。
 - 所有资源都打进 APK：`assets/node/app.zip`（server.js、xterm.js、unkernel 包）和
   `assets/node/debian.erofs`，首次启动解压到私有目录。
 
@@ -194,7 +199,7 @@ $env:GH="https://ghproxy.net"; $env:NPM_REGISTRY="https://registry.npmmirror.com
 | guest 内存 | `assets-src/server.js` 的 `MEM_MIB`（或环境变量 `UNKERNEL_MEM`） | 1024 MiB |
 | 端口 | `UNKERNEL_PORT`，被占用时自动 +1 | 8737 |
 | 发行版 | `server.js` 里的 `--distro`，可换成 `alpine.erofs` 或 `none` | Debian |
-| 资源解压版本 | `AssetInstaller.VERSION` | `4` |
+| 资源解压版本 | `AssetInstaller.VERSION` | `12` |
 
 换回 Alpine 的话，把 `alpine.erofs`（4 MB）放进 `tools/cache/`，在 `tools/pack.mjs` 里改成
 复制它，并把 `server.js` 的 `--distro` 指过去；内存可以降回 512 MiB。
@@ -221,8 +226,9 @@ buildTypes {
 ## 已知限制
 
 - 只支持 arm64-v8a（绝大多数现代手机）；x86 模拟器装不上
-- guest 的控制台尺寸在启动时固定。旋转屏幕或弹出键盘时 xterm 会重新排版，但 guest 仍按启动时的
-  列数换行；要按新尺寸显示就点 `↻` 重启（数据盘会保留）
+- 竖屏能显示的列数有限，手机系统字体缩放也会明显减少列数（本机 125% 时：13px 约 40 列、8px 约
+  69 列，横屏 8px 约 139 列）。`top` 的默认布局到 `COMMAND` 列约需 80 列，不够时右侧会被截掉；
+  可以横屏、调小字号，或在 `top` 里按 `f` 关掉几列（`htop` 用 `←`/`→` 横向滚动）
 - 首次启动创建 4 GiB 稀疏 `data.img`，实际占用随写入增长；手机剩余空间太少时启动会失败
 - 后台时输出只保留最近 512 KiB，切回来会看到尾部内容，更早的滚屏会丢失（guest 本身不受影响）
 - 首次在 guest 里 `apt install` 需要网络；Debian 镜像本身已内置

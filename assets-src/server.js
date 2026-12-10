@@ -335,6 +335,8 @@ async function startGuest(c, r) {
     TERM: "xterm-256color",
     LANG: "C.UTF-8",
     LC_ALL: "C.UTF-8",
+    // fd 3 carries "cols rows\n" lines that resize the guest console
+    UNKERNEL_RESIZE_FD: "3",
   });
   await prepareForwards();
   const args = [
@@ -354,7 +356,7 @@ async function startGuest(c, r) {
     child = spawn(process.execPath, args, {
       cwd: ROOT,
       env,
-      stdio: ["pipe", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe", "pipe"],
     });
   } catch (e) {
     state = "stopped";
@@ -369,6 +371,7 @@ async function startGuest(c, r) {
   child.stdout.on("data", emit);
   child.stderr.on("data", emit);
   child.stdin.on("error", () => {});
+  child.stdio[3].on("error", () => {});
   scheduleProxy(child);
   child.on("error", (e) => {
     if (guest === child) guest = null;
@@ -674,6 +677,22 @@ async function handle(req, res) {
     } catch {}
     await restartGuest(Number(body.cols) || 0, Number(body.rows) || 0);
     return sendJson(res, { ok: true });
+  }
+
+  // The guest console follows the terminal (font size, rotation, keyboard)
+  // through the control pipe, so full-screen programs re-layout without a
+  // restart.
+  if (route === "/resize" && req.method === "POST") {
+    let body = {};
+    try {
+      body = JSON.parse((await readBody(req, 4096)).toString("utf8") || "{}");
+    } catch {}
+    cols = Math.min(400, Math.max(20, Number(body.cols) || cols));
+    rows = Math.min(200, Math.max(5, Number(body.rows) || rows));
+    if (guest && guest.stdio[3].writable) {
+      guest.stdio[3].write(cols + " " + rows + "\n");
+    }
+    return sendJson(res, { ok: true, running: !!guest, cols, rows });
   }
 
   if (route === "/stop" && req.method === "POST") {

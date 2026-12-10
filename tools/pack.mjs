@@ -63,6 +63,45 @@ const chunkFile = path.join(unkernelDir, "dist", "_chunks", "node.mjs");
   }
 }
 
+// unkernel makes the guest console follow resizes only while stdout is a TTY.
+// The app runs the CLI over pipes, so add an opt-in control pipe: with
+// UNKERNEL_RESIZE_FD=N it reads "COLS ROWS\n" lines from descriptor N and
+// resizes the guest console to match.
+const cliFile = path.join(unkernelDir, "dist", "cli.mjs");
+{
+  let source = fs.readFileSync(cliFile, "utf8");
+  const importAnchor =
+    'import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";';
+  const importPatched =
+    'import { chmodSync, createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";';
+  const resizeAnchor =
+    'if (!sizeOpt && process.stdout.isTTY) process.stdout.on("resize", () => vm.resize(process.stdout.columns, process.stdout.rows));';
+  const resizePatched =
+    resizeAnchor + "\n" +
+    "if (process.env.UNKERNEL_RESIZE_FD) {\n" +
+    '\tconst control = createReadStream("", { fd: Number(process.env.UNKERNEL_RESIZE_FD), autoClose: false });\n' +
+    '\tlet pending = "";\n' +
+    '\tcontrol.on("error", () => {});\n' +
+    '\tcontrol.on("data", (chunk) => {\n' +
+    "\t\tpending += chunk.toString();\n" +
+    "\t\tlet i;\n" +
+    '\t\twhile ((i = pending.indexOf("\\n")) >= 0) {\n' +
+    '\t\t\tconst [c, r] = pending.slice(0, i).trim().split(/\\s+/).map(Number);\n' +
+    "\t\t\tpending = pending.slice(i + 1);\n" +
+    "\t\t\tif (c > 0 && r > 0) vm.resize(c, r);\n" +
+    "\t\t}\n" +
+    "\t});\n" +
+    "}";
+  if (source.includes(resizePatched)) {
+    // already patched
+  } else {
+    if (!source.includes(importAnchor)) fail("cannot patch unkernel fs import in " + cliFile);
+    if (!source.includes(resizeAnchor)) fail("cannot patch unkernel console resize in " + cliFile);
+    fs.writeFileSync(cliFile, source.replace(importAnchor, importPatched).replace(resizeAnchor, resizePatched));
+    console.log("pack: patched unkernel console resize channel");
+  }
+}
+
 const crcTable = new Int32Array(256);
 for (let n = 0; n < 256; n++) {
   let c = n;

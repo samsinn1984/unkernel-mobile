@@ -18,7 +18,7 @@ import java.util.zip.ZipInputStream;
 
 final class AssetInstaller {
 
-    private static final String VERSION = "11";
+    private static final String VERSION = "12";
 
     private AssetInstaller() {
     }

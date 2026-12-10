@@ -66,7 +66,6 @@
   term.open(document.getElementById("term"));
 
   var guestState = "stopped";
-  var sizeAtStart = "";
 
   function doFit() {
     try {
@@ -81,6 +80,38 @@
 
   function currentSize() {
     return { cols: term.cols, rows: term.rows };
+  }
+
+  // The guest console is resized live to match the terminal, so font changes,
+  // rotation and the keyboard reach full-screen programs without a restart.
+  var sizeSent = ""; // terminal size of the last /resize request
+  var sizeAck = ""; // guest size the server reported back for it
+  var sizeBusy = false;
+
+  function syncSize() {
+    if (sizeBusy || guestState !== "running" || document.hidden) return;
+    var s = currentSize();
+    var key = s.cols + "x" + s.rows;
+    if (key === sizeSent) return;
+    sizeSent = key;
+    sizeBusy = true;
+    fetch("/resize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(s)
+    })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (j) {
+        sizeAck = j.cols + "x" + j.rows;
+      })
+      .catch(function () {
+        sizeSent = "";
+      })
+      .then(function () {
+        sizeBusy = false;
+      });
   }
 
   // ---- output stream -------------------------------------------------
@@ -194,6 +225,13 @@
       .then(function (j) {
         guestState = j.state;
         updateDot();
+        var size = j.cols + "x" + j.rows;
+        if (!sizeBusy && size !== sizeAck) {
+          // the guest came up with a size this page did not ask for
+          sizeSent = "";
+          sizeAck = size;
+        }
+        syncSize();
       })
       .catch(function () {
         guestState = "stopped";
@@ -202,12 +240,10 @@
   }
 
   function start() {
-    var s = currentSize();
-    sizeAtStart = s.cols + "x" + s.rows;
     fetch("/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(s)
+      body: JSON.stringify(currentSize())
     })
       .then(function (r) {
         return r.json();
@@ -215,9 +251,7 @@
       .then(function (j) {
         guestState = j.state;
         updateDot();
-        if (!j.started && (j.cols + "x" + j.rows) !== sizeAtStart) {
-          toast("Guest is running at " + j.cols + "x" + j.rows + " — tap \u21bb to apply this size");
-        }
+        syncSize();
       })
       .catch(function () {
         setTimeout(start, 1000);
@@ -228,7 +262,6 @@
     if (!window.confirm("Restart the guest? Unsaved work inside the VM will be lost.")) return;
     doFit();
     var s = currentSize();
-    sizeAtStart = s.cols + "x" + s.rows;
     term.reset();
     fetch("/restart", {
       method: "POST",
@@ -241,7 +274,8 @@
     fontSize = Math.max(8, Math.min(24, next));
     term.setOption("fontSize", fontSize);
     doFit();
-    toast("Text size " + fontSize + "px — tap \u21bb to apply the size to the guest");
+    syncSize();
+    toast("Text size " + fontSize + "px");
   }
 
   document.getElementById("btn-smaller").addEventListener("click", function () {
@@ -587,11 +621,17 @@
   var resizeTimer = null;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(doFit, 200);
+    resizeTimer = setTimeout(function () {
+      doFit();
+      syncSize();
+    }, 200);
   });
 
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) pollStatus();
+    if (!document.hidden) {
+      doFit();
+      pollStatus();
+    }
   });
 
   connect();
